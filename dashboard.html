@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Budget AI Agent</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
+<style>
+/* ═══════════════════════════════════════════════════════════════
+   RESET & VARIABLES
+   ═══════════════════════════════════════════════════════════════ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── Dark theme (default) ───────────────────────────────── */
+:root {
+  --bg:        #0f1117;
+  --bg-card:   #1a1d27;
+  --bg-input:  #242836;
+  --border:    #2d3245;
+  --text:      #e4e6f0;
+  --text-dim:  #8b8fa3;
+  --accent:    #7c6ef0;
+  --accent-2:  #a78bfa;
+  --green:     #34d399;
+  --green-dim: rgba(52,211,153,.12);
+  --yellow:    #fbbf24;
+  --yellow-dim:rgba(251,191,36,.12);
+  --red:       #f87171;
+  --red-dim:   rgba(248,113,113,.12);
+  --blue:      #60a5fa;
+  --blue-dim:  rgba(96,165,250,.12);
+  --radius:    14px;
+  --shadow:    0 2px 12px rgba(0,0,0,.25);
+  --header-bg: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4c1d95 100%);
+  --header-border: rgba(124,110,240,.25);
+  --header-title-from: #c4b5fd;
+  --header-title-to:   #818cf8;
+  --header-sub:  rgba(255,255,255,.55);
+  --header-label: rgba(255,255,255,.5);
+  --chart-grid: rgba(45,50,69,.4);
+  --chart-legend: #8b8fa3;
+  --chart-tip-bg: #1a1d27;
+  --chart-tip-text: #e4e6f0;
+  --table-hover: rgba(124,110,240,.04);
+}
+
+/* ── Light theme ───────────────────────────────────────── */
+html.light {
+  --bg:        #f4f5f7;
+  --bg-card:   #ffffff;
+  --bg-input:  #eef0f4;
+  --border:    #dde0e7;
+  --text:      #1a1a2e;
+  --text-dim:  #6b7084;
+  --accent:    #6c5ce7;
+  --accent-2:  #7e6ef0;
+  --green:     #0d9668;
+  --green-dim: rgba(13,150,104,.10);
+  --yellow:    #d97706;
+  --yellow-dim:rgba(217,119,6,.10);
+  --red:       #dc2626;
+  --red-dim:   rgba(220,38,38,.10);
+  --blue:      #2563eb;
+  --blue-dim:  rgba(37,99,235,.10);
+  --shadow:    0 1px 4px rgba(0,0,0,.06);
+  --header-bg: linear-gradient(135deg, #ede9fe 0%, #ddd6fe 50%, #c4b5fd 100%);
+  --header-border: rgba(108,92,231,.18);
+  --header-title-from: #4c1d95;
+  --header-title-to:   #6d28d9;
+  --header-sub:  rgba(0,0,0,.45);
+  --header-label: rgba(0,0,0,.4);
+  --chart-grid: rgba(0,0,0,.07);
+  --chart-legend: #6b7084;
+  --chart-tip-bg: #ffffff;
+  --chart-tip-text: #1a1a2e;
+  --table-hover: rgba(108,92,231,.04);
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg); color: var(--text); line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── Smooth theme transition ───────────────────────────── */
+body, .header, .card, .chat-msg, .budget-fill,
+.savings-item, .rec-item, .cat-bar-fill,
+button, input, select, .expense-table th {
+  transition: background .3s ease, color .3s ease,
+              border-color .3s ease, box-shadow .3s ease;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   HEADER
+   ═══════════════════════════════════════════════════════════════ */
+.header {
+  background: var(--header-bg);
+  padding: 1.8rem 2.5rem; display: flex; flex-wrap: wrap;
+  justify-content: space-between; align-items: center; gap: 1rem;
+  border-bottom: 1px solid var(--header-border);
+}
+.header-left h1 {
+  font-size: 1.6rem; font-weight: 800; letter-spacing: -.02em;
+  background: linear-gradient(135deg, var(--header-title-from), var(--header-title-to));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.header-left p { font-size: .85rem; color: var(--header-sub); margin-top: .2rem; }
+
+.header-stats { display: flex; gap: 1.5rem; flex-wrap: wrap; align-items: center; }
+.header-stat { text-align: center; min-width: 90px; }
+.header-stat .value {
+  font-size: 1.7rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.15;
+}
+.header-stat .label {
+  font-size: .68rem; color: var(--header-label);
+  text-transform: uppercase; letter-spacing: .06em; margin-top: .15rem;
+}
+.trend-badge {
+  display: inline-flex; align-items: center; gap: .2rem;
+  font-size: .78rem; font-weight: 700; padding: .2rem .55rem;
+  border-radius: 6px; vertical-align: middle;
+}
+.trend-badge.up   { background: var(--red-dim); color: var(--red); }
+.trend-badge.down { background: var(--green-dim); color: var(--green); }
+.trend-badge.flat { background: var(--blue-dim); color: var(--blue); }
+
+/* Health Score */
+.health-score {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 52px; height: 52px; border-radius: 50%;
+  font-size: 1.2rem; font-weight: 800; border: 3px solid;
+  transition: all .4s;
+}
+.health-score.excellent { border-color: var(--green); color: var(--green); }
+.health-score.good      { border-color: var(--green); color: var(--green); }
+.health-score.fair      { border-color: var(--yellow); color: var(--yellow); }
+.health-score.poor      { border-color: var(--red); color: var(--red); }
+.health-label { font-size: .7rem; font-weight: 600; margin-top: .2rem; }
+
+/* Forecast */
+.forecast-val { font-size: 1.15rem; font-weight: 700; color: var(--text); }
+.forecast-sub { font-size: .7rem; color: var(--text-dim); margin-top: .1rem; }
+
+/* ═══════════════════════════════════════════════════════════════
+   GRID LAYOUT
+   ═══════════════════════════════════════════════════════════════ */
+.grid {
+  display: grid; gap: 1.25rem; padding: 1.5rem;
+  grid-template-columns: 1fr 1fr;
+  max-width: 1360px; margin: 0 auto;
+}
+@media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+.full-width { grid-column: 1 / -1; }
+
+/* ═══════════════════════════════════════════════════════════════
+   CARD
+   ═══════════════════════════════════════════════════════════════ */
+.card {
+  background: var(--bg-card); border-radius: var(--radius);
+  padding: 1.4rem; box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+  animation: fadeUp .4s ease both;
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.card:nth-child(2) { animation-delay: .05s; }
+.card:nth-child(3) { animation-delay: .10s; }
+.card:nth-child(4) { animation-delay: .15s; }
+.card:nth-child(5) { animation-delay: .20s; }
+.card:nth-child(6) { animation-delay: .25s; }
+
+.card-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 1rem;
+}
+.card-title {
+  font-size: .85rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .06em; color: var(--text-dim);
+  display: flex; align-items: center; gap: .5rem;
+  margin-bottom: 0;
+}
+.card-title.mb { margin-bottom: 1rem; }
+.card-title .icon { font-size: 1rem; }
+
+/* ═══════════════════════════════════════════════════════════════
+   AI CHAT
+   ═══════════════════════════════════════════════════════════════ */
+.chat-messages {
+  height: 200px; overflow-y: auto; padding: .75rem;
+  background: var(--bg); border-radius: 10px; margin-bottom: .75rem;
+  display: flex; flex-direction: column; gap: .5rem;
+  font-size: .88rem; scroll-behavior: smooth;
+}
+.chat-msg {
+  padding: .6rem .85rem; border-radius: 12px; max-width: 85%;
+  animation: msgIn .25s ease both; line-height: 1.5;
+}
+@keyframes msgIn { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+.chat-msg.user {
+  background: linear-gradient(135deg, var(--accent), #6366f1);
+  color: #fff; align-self: flex-end; border-bottom-right-radius: 4px;
+}
+.chat-msg.agent {
+  background: var(--bg-input); color: var(--text);
+  align-self: flex-start; border-bottom-left-radius: 4px;
+  border: 1px solid var(--border);
+}
+/* Markdown inside agent chat bubbles */
+.chat-msg.agent p { margin: .3em 0; }
+.chat-msg.agent p:first-child { margin-top: 0; }
+.chat-msg.agent p:last-child  { margin-bottom: 0; }
+.chat-msg.agent ul, .chat-msg.agent ol { margin: .3em 0; padding-left: 1.4em; }
+.chat-msg.agent li { margin: .15em 0; }
+.chat-msg.agent h1,.chat-msg.agent h2,.chat-msg.agent h3 {
+  font-size: .95em; font-weight: 700; margin: .6em 0 .2em; color: var(--accent);
+}
+.chat-msg.agent code {
+  background: var(--bg); padding: .1em .35em; border-radius: 4px;
+  font-size: .88em; font-family: 'Consolas', monospace;
+}
+.chat-msg.agent strong { color: var(--text); font-weight: 700; }
+.chat-msg.agent table { border-collapse: collapse; margin: .4em 0; width: 100%; font-size: .85em; }
+.chat-msg.agent th, .chat-msg.agent td {
+  padding: .25em .5em; border: 1px solid var(--border); text-align: left;
+}
+.chat-msg.agent th { background: var(--bg); font-weight: 700; }
+.chat-input-row { display: flex; gap: .5rem; }
+.chat-input-row input {
+  flex: 1; padding: .65rem .85rem; background: var(--bg-input);
+  border: 1px solid var(--border); border-radius: 10px;
+  color: var(--text); font-size: .88rem; outline: none;
+  transition: border-color .2s;
+}
+.chat-input-row input:focus { border-color: var(--accent); }
+.chat-input-row input::placeholder { color: var(--text-dim); }
+
+/* ═══════════════════════════════════════════════════════════════
+   BUTTONS
+   ═══════════════════════════════════════════════════════════════ */
+button {
+  background: linear-gradient(135deg, var(--accent), #6366f1);
+  color: #fff; border: none; border-radius: 10px;
+  padding: .65rem 1.3rem; font-size: .88rem; cursor: pointer;
+  font-weight: 600; transition: all .2s; letter-spacing: .01em;
+}
+button:hover { filter: brightness(1.12); transform: translateY(-1px); }
+button:active { transform: translateY(0); }
+button:disabled { opacity: .5; cursor: not-allowed; transform: none; filter: none; }
+.btn-sm {
+  padding: .4rem .8rem; font-size: .75rem; border-radius: 8px;
+  background: var(--bg-input); border: 1px solid var(--border);
+  font-weight: 600; color: var(--text-dim);
+}
+.btn-sm:hover { background: var(--border); color: var(--text); filter: none; transform: none; }
+
+/* ═══════════════════════════════════════════════════════════════
+   FORM
+   ═══════════════════════════════════════════════════════════════ */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.form-grid .full { grid-column: 1 / -1; }
+.form-grid label {
+  font-size: .72rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--text-dim); display: block; margin-bottom: .3rem;
+}
+.form-grid input, .form-grid select {
+  width: 100%; padding: .55rem .7rem; background: var(--bg-input);
+  border: 1px solid var(--border); border-radius: 8px;
+  color: var(--text); font-size: .88rem; outline: none; transition: border-color .2s;
+}
+.form-grid input:focus, .form-grid select:focus { border-color: var(--accent); }
+.form-grid select option { background: var(--bg-card); }
+
+/* ═══════════════════════════════════════════════════════════════
+   EXPENSE TABLE
+   ═══════════════════════════════════════════════════════════════ */
+.table-wrap { max-height: 340px; overflow-y: auto; }
+.expense-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.expense-table th {
+  text-align: left; padding: .6rem .5rem; font-size: .72rem;
+  text-transform: uppercase; letter-spacing: .05em;
+  color: var(--text-dim); border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; background: var(--bg-card);
+}
+.expense-table td {
+  padding: .55rem .5rem; border-bottom: 1px solid rgba(45,50,69,.5);
+  transition: background .15s;
+}
+.expense-table tbody tr:hover td { background: var(--table-hover); }
+.amount-cell { font-weight: 700; color: var(--red); text-align: right !important; font-size: .9rem; }
+.cat-badge {
+  display: inline-flex; align-items: center; gap: .35rem;
+  padding: .2rem .6rem; border-radius: 8px;
+  font-size: .78rem; font-weight: 600;
+}
+.date-cell { color: var(--text-dim); font-size: .8rem; }
+
+/* ═══════════════════════════════════════════════════════════════
+   BUDGET PROGRESS BARS
+   ═══════════════════════════════════════════════════════════════ */
+.budget-item { margin-bottom: 1.1rem; }
+.budget-head {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: .35rem;
+}
+.budget-cat { font-weight: 700; text-transform: capitalize; font-size: .9rem; display: flex; align-items: center; gap: .4rem; }
+.budget-nums { font-size: .82rem; color: var(--text-dim); }
+.budget-nums b { color: var(--text); }
+.budget-bar {
+  height: 10px; background: var(--bg); border-radius: 5px; overflow: hidden;
+  position: relative;
+}
+.budget-fill {
+  height: 100%; border-radius: 5px;
+  transition: width .6s cubic-bezier(.22,1,.36,1);
+  position: relative;
+}
+.budget-fill::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent 60%, rgba(255,255,255,.15));
+  border-radius: 5px;
+}
+.alert-badge {
+  font-size: .68rem; font-weight: 700; padding: .15rem .45rem;
+  border-radius: 6px; text-transform: uppercase; letter-spacing: .04em;
+}
+.alert-badge.warning  { background: var(--yellow-dim); color: var(--yellow); }
+.alert-badge.critical { background: var(--red-dim); color: var(--red); }
+.alert-badge.over     { background: var(--red); color: #fff; animation: pulse 1.5s ease infinite; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .7; } }
+
+/* ═══════════════════════════════════════════════════════════════
+   CATEGORY BREAKDOWN
+   ═══════════════════════════════════════════════════════════════ */
+.cat-row {
+  display: flex; align-items: center; gap: .75rem;
+  margin-bottom: .7rem; font-size: .85rem;
+}
+.cat-icon { font-size: 1.2rem; width: 28px; text-align: center; }
+.cat-label { width: 90px; font-weight: 600; text-transform: capitalize; }
+.cat-bar-bg { flex: 1; height: 12px; background: var(--bg); border-radius: 6px; overflow: hidden; }
+.cat-bar-fill {
+  height: 100%; border-radius: 6px;
+  transition: width .5s cubic-bezier(.22,1,.36,1);
+}
+.cat-amount { width: 80px; font-weight: 700; text-align: right; }
+.cat-count { width: 40px; color: var(--text-dim); font-size: .75rem; }
+
+/* ═══════════════════════════════════════════════════════════════
+   SAVINGS GOALS
+   ═══════════════════════════════════════════════════════════════ */
+.savings-item {
+  background: var(--bg); border-radius: 10px; padding: 1rem;
+  margin-bottom: .75rem; border: 1px solid var(--border);
+}
+.savings-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .5rem; }
+.savings-name { font-weight: 700; font-size: 1rem; }
+.savings-pct { font-size: 1.5rem; font-weight: 800; }
+.savings-bar { height: 8px; background: var(--bg-card); border-radius: 4px; overflow: hidden; margin-bottom: .5rem; }
+.savings-fill {
+  height: 100%; border-radius: 4px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transition: width .6s cubic-bezier(.22,1,.36,1);
+}
+.savings-detail { font-size: .8rem; color: var(--text-dim); display: flex; justify-content: space-between; }
+
+/* ═══════════════════════════════════════════════════════════════
+   RECOMMENDATIONS
+   ═══════════════════════════════════════════════════════════════ */
+.rec-item {
+  display: flex; gap: .75rem; padding: .8rem;
+  background: var(--bg); border-radius: 10px;
+  margin-bottom: .6rem; border: 1px solid var(--border);
+  transition: border-color .2s;
+}
+.rec-item:hover { border-color: var(--accent); }
+.rec-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  margin-top: .35rem; flex-shrink: 0;
+}
+.rec-dot.high   { background: var(--red); box-shadow: 0 0 8px rgba(248,113,113,.4); }
+.rec-dot.medium { background: var(--yellow); box-shadow: 0 0 8px rgba(251,191,36,.3); }
+.rec-dot.low    { background: var(--green); box-shadow: 0 0 8px rgba(52,211,153,.3); }
+.rec-msg { font-size: .85rem; line-height: 1.5; }
+.rec-type {
+  font-size: .68rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .04em; color: var(--text-dim); margin-top: .2rem;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   COMPARISON CHART
+   ═══════════════════════════════════════════════════════════════ */
+.chart-container { position: relative; width: 100%; height: 320px; }
+
+/* ═══════════════════════════════════════════════════════════════
+   UTILITY
+   ═══════════════════════════════════════════════════════════════ */
+.empty {
+  color: var(--text-dim); font-size: .85rem; text-align: center;
+  padding: 2.5rem 1rem; line-height: 1.6;
+}
+.spinner {
+  display: inline-block; width: 16px; height: 16px;
+  border: 2px solid rgba(255,255,255,.3); border-top-color: #fff;
+  border-radius: 50%; animation: spin .6s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }
+
+/* ═══════════════════════════════════════════════════════════════
+   THEME TOGGLE
+   ═══════════════════════════════════════════════════════════════ */
+.theme-toggle {
+  width: 40px; height: 40px; border-radius: 50%; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 1.2rem; cursor: pointer; flex-shrink: 0;
+  background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.15);
+  color: #fff; backdrop-filter: blur(4px);
+  transition: background .3s, border-color .3s, transform .2s;
+}
+.theme-toggle:hover { background: rgba(255,255,255,.2); transform: scale(1.1); filter: none; }
+.theme-toggle:active { transform: scale(.95); }
+html.light .theme-toggle {
+  background: rgba(0,0,0,.06); border-color: rgba(0,0,0,.1); color: #4c1d95;
+}
+html.light .theme-toggle:hover { background: rgba(0,0,0,.1); }
+
+/* PDF Download Button */
+.btn-pdf {
+  height: 40px; padding: 0 .9rem;
+  display: inline-flex; align-items: center; gap: .4rem;
+  font-size: .78rem; font-weight: 700; cursor: pointer; flex-shrink: 0;
+  border-radius: 20px;
+  background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.15);
+  color: #fff; backdrop-filter: blur(4px);
+  transition: background .3s, border-color .3s, transform .2s;
+  white-space: nowrap; letter-spacing: .01em;
+}
+.btn-pdf:hover { background: rgba(255,255,255,.2); transform: scale(1.04); filter: none; }
+.btn-pdf:active { transform: scale(.97); }
+.btn-pdf .pdf-icon { font-size: 1rem; }
+html.light .btn-pdf {
+  background: rgba(0,0,0,.06); border-color: rgba(0,0,0,.1); color: #4c1d95;
+}
+html.light .btn-pdf:hover { background: rgba(0,0,0,.1); }
+
+/* ═══════════════════════════════════════════════════════════════
+   VOICE INPUT
+   ═══════════════════════════════════════════════════════════════ */
+.btn-mic {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 42px; min-width: 42px; height: 42px; padding: 0;
+  border-radius: 50%; font-size: 1.15rem;
+  background: var(--bg-input); border: 1px solid var(--border);
+  color: var(--text-dim); transition: all .2s;
+}
+.btn-mic:hover { background: var(--border); color: var(--text); filter: none; transform: none; }
+.btn-mic.listening {
+  background: var(--red-dim); border-color: var(--red);
+  color: var(--red); animation: micPulse 1.2s ease infinite;
+}
+@keyframes micPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(248,113,113,.45); }
+  50%      { box-shadow: 0 0 0 10px rgba(248,113,113,0); }
+}
+.voice-status {
+  display: none; align-items: center; gap: .45rem;
+  font-size: .78rem; color: var(--red); font-weight: 600;
+  margin-top: .45rem;
+}
+.voice-status.active { display: flex; }
+.voice-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--red); animation: vDot 1s ease infinite;
+}
+@keyframes vDot { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+
+/* ═══════════════════════════════════════════════════════════════
+   RECEIPT SCANNER
+   ═══════════════════════════════════════════════════════════════ */
+.receipt-divider {
+  display: flex; align-items: center; gap: .75rem;
+  margin: 1.2rem 0 1rem; color: var(--text-dim); font-size: .75rem;
+  text-transform: uppercase; letter-spacing: .06em; font-weight: 600;
+}
+.receipt-divider::before, .receipt-divider::after {
+  content: ''; flex: 1; height: 1px; background: var(--border);
+}
+.receipt-drop {
+  border: 2px dashed var(--border); border-radius: var(--radius);
+  padding: 1.5rem 1rem; text-align: center; cursor: pointer;
+  transition: border-color .3s, background .3s;
+  position: relative;
+}
+.receipt-drop:hover {
+  border-color: var(--accent); background: rgba(124,110,240,.04);
+}
+.receipt-drop.dragging {
+  border-color: var(--accent); background: rgba(124,110,240,.08);
+}
+.receipt-drop .drop-icon { font-size: 2rem; margin-bottom: .4rem; }
+.receipt-drop .drop-label {
+  font-size: .85rem; font-weight: 600; color: var(--text);
+}
+.receipt-drop .drop-hint {
+  font-size: .72rem; color: var(--text-dim); margin-top: .25rem;
+}
+.receipt-drop input[type="file"] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer;
+}
+.receipt-status {
+  margin-top: .75rem; padding: .75rem 1rem; border-radius: 10px;
+  font-size: .82rem; font-weight: 600; display: none;
+}
+.receipt-status.scanning {
+  display: flex; align-items: center; gap: .5rem;
+  background: var(--blue-dim); color: var(--blue);
+}
+.receipt-status.success {
+  display: block; background: var(--green-dim); color: var(--green);
+}
+.receipt-status.error {
+  display: block; background: var(--red-dim); color: var(--red);
+}
+.receipt-status .scan-spinner {
+  width: 16px; height: 16px; border: 2px solid var(--blue);
+  border-top-color: transparent; border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.receipt-result {
+  margin-top: .6rem; padding: .6rem .8rem; border-radius: 8px;
+  background: var(--bg-input); font-size: .78rem; color: var(--text-dim);
+  line-height: 1.5; display: none;
+}
+.receipt-result.visible { display: block; }
+.receipt-result strong { color: var(--text); }
+</style>
+</head>
+<body>
+
+<!-- ═══ HEADER ══════════════════════════════════════════════════ -->
+<div class="header">
+  <div class="header-left">
+    <h1>Budget AI Agent</h1>
+    <p>Intelligent expense tracking powered by Claude</p>
+  </div>
+  <div class="header-stats">
+    <div class="header-stat">
+      <div class="value" id="headerTotal">$0</div>
+      <div class="label">This Month</div>
+    </div>
+    <div class="header-stat">
+      <div class="value" id="headerLast" style="opacity:.6">$0</div>
+      <div class="label">Last Month</div>
+    </div>
+    <div class="header-stat">
+      <div class="value"><span id="headerTrend" class="trend-badge flat">0%</span></div>
+      <div class="label">Change</div>
+    </div>
+    <div class="header-stat">
+      <div class="forecast-val" id="headerForecast">$0</div>
+      <div class="forecast-sub" id="headerForecastSub">projected this month</div>
+      <div class="label">Forecast</div>
+    </div>
+    <div class="header-stat">
+      <div class="health-score" id="healthCircle">--</div>
+      <div class="health-label label" id="healthLabel">Health</div>
+    </div>
+    <button class="btn-pdf" id="pdfDownloadBtn" title="Download PDF Report"><span class="pdf-icon">📄</span> PDF Report</button>
+    <button class="theme-toggle" id="themeToggle" title="Toggle light/dark mode">&#127769;</button>
+  </div>
+</div>
+
+<div class="grid">
+
+  <!-- ═══ AI CHAT ════════════════════════════════════════════════ -->
+  <div class="card full-width" style="animation-delay:0s">
+    <div class="card-title mb"><span class="icon">&#129302;</span> AI Chat</div>
+    <div class="chat-messages" id="chatMessages">
+      <div class="chat-msg agent">Hi! I'm your AI budget assistant. Try things like:<br>
+        &#8226; "I spent $50 on groceries"<br>
+        &#8226; "Set dining budget to $250"<br>
+        &#8226; "Compare my spending to last month"<br>
+        &#8226; "Create a savings goal for vacation: $2000"<br>
+        &#8226; "Give me spending recommendations"</div>
+    </div>
+    <div class="chat-input-row">
+      <input type="text" id="chatInput" placeholder="Ask me anything about your budget..." autocomplete="off">
+      <button class="btn-mic" id="voiceBtn" title="Voice input">&#127908;</button>
+      <button id="chatSend">Send</button>
+    </div>
+    <div class="voice-status" id="voiceStatus">
+      <span class="voice-dot"></span>
+      <span id="voiceLabel">Listening...</span>
+    </div>
+  </div>
+
+  <!-- ═══ ADD EXPENSE FORM ═══════════════════════════════════════ -->
+  <div class="card">
+    <div class="card-title mb"><span class="icon">&#10133;</span> Quick Add Expense</div>
+    <div class="form-grid">
+      <div>
+        <label for="expAmount">Amount ($)</label>
+        <input type="number" id="expAmount" min="0.01" step="0.01" placeholder="0.00">
+      </div>
+      <div>
+        <label for="expCategory">Category</label>
+        <select id="expCategory">
+          <option value="groceries">&#127829; Groceries</option>
+          <option value="dining">&#127860; Dining</option>
+          <option value="transport">&#128663; Transport</option>
+          <option value="entertainment">&#127910; Entertainment</option>
+          <option value="rent">&#127968; Rent</option>
+          <option value="utilities">&#9889; Utilities</option>
+          <option value="shopping">&#128717; Shopping</option>
+          <option value="health">&#128154; Health</option>
+          <option value="__custom">&#9999;&#65039; Other...</option>
+        </select>
+      </div>
+      <div id="customCatWrap" style="display:none">
+        <label for="expCustomCat">Custom Category</label>
+        <input type="text" id="expCustomCat" placeholder="e.g. subscriptions">
+      </div>
+      <div>
+        <label for="expDesc">Description (optional)</label>
+        <input type="text" id="expDesc" placeholder="Weekly shopping" maxlength="200">
+      </div>
+      <div class="full">
+        <button id="expSubmit" style="width:100%">Add Expense</button>
+      </div>
+    </div>
+
+    <!-- Receipt Scanner -->
+    <div class="receipt-divider">or scan a receipt</div>
+    <div class="receipt-drop" id="receiptDrop">
+      <input type="file" id="receiptFile" accept="image/jpeg,image/png,image/webp,image/gif">
+      <div class="drop-icon">📷</div>
+      <div class="drop-label">Scan Receipt</div>
+      <div class="drop-hint">Drop image or click to upload • JPG, PNG, WebP</div>
+    </div>
+    <div class="receipt-status" id="receiptStatus"></div>
+    <div class="receipt-result" id="receiptResult"></div>
+  </div>
+
+  <!-- ═══ BUDGET STATUS ═════════════════════════════════════════ -->
+  <div class="card">
+    <div class="card-title mb"><span class="icon">&#127919;</span> Budget Status</div>
+    <div id="budgetBars"><div class="empty">No budgets set yet.<br>Try: "Set grocery budget to $300"</div></div>
+  </div>
+
+  <!-- ═══ SAVINGS GOALS ════════════════════════════════════════ -->
+  <div class="card">
+    <div class="card-title mb"><span class="icon">&#128176;</span> Savings Goals</div>
+    <div id="savingsGoals"><div class="empty">No savings goals yet.<br>Try: "Save $2000 for vacation, $200/month"</div></div>
+  </div>
+
+  <!-- ═══ AI RECOMMENDATIONS ══════════════════════════════════ -->
+  <div class="card">
+    <div class="card-title mb"><span class="icon">&#128161;</span> Smart Recommendations</div>
+    <div id="recommendations"><div class="empty">Recommendations appear as you add expenses and budgets.</div></div>
+  </div>
+
+  <!-- ═══ RECENT EXPENSES ═══════════════════════════════════════ -->
+  <div class="card full-width">
+    <div class="card-header">
+      <div class="card-title"><span class="icon">&#128196;</span> Recent Expenses</div>
+      <button class="btn-sm" id="csvExportBtn" title="Download all expenses as CSV">&#11015; Download CSV</button>
+    </div>
+    <div class="table-wrap">
+      <table class="expense-table">
+        <thead><tr><th>Date</th><th>Category</th><th>Description</th><th style="text-align:right">Amount</th></tr></thead>
+        <tbody id="expenseBody"><tr><td colspan="4" class="empty">No expenses yet</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ═══ CATEGORY BREAKDOWN ═══════════════════════════════════ -->
+  <div class="card full-width">
+    <div class="card-title mb"><span class="icon">&#128202;</span> Spending by Category</div>
+    <div id="categoryBreakdown"><div class="empty">No data yet</div></div>
+  </div>
+
+  <!-- ═══ MONTH-TO-MONTH COMPARISON CHART ═════════════════════ -->
+  <div class="card full-width">
+    <div class="card-title mb"><span class="icon">&#128200;</span> Month-to-Month Comparison</div>
+    <div class="chart-container">
+      <canvas id="comparisonChart"></canvas>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const API = '';
+
+/* ── Helpers ──────────────────────────────────────────────── */
+function $(sel)  { return document.querySelector(sel); }
+function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function fmt(n)  { return '$' + Number(n).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2}); }
+function escHtml(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+function formatDate(iso) {
+  if (!iso) return '';
+  const d = new Date(iso + 'Z');
+  return d.toLocaleString('en-US', {
+    timeZone: 'America/New_York',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true
+  });
+}
+
+/* ── Category icons & colors ──────────────────────────────── */
+const CAT_META = {
+  groceries:     {icon:'\u{1F955}', color:'#34d399'},
+  dining:        {icon:'\u{1F35C}', color:'#f97316'},
+  transport:     {icon:'\u{1F697}', color:'#60a5fa'},
+  entertainment: {icon:'\u{1F3AC}', color:'#c084fc'},
+  rent:          {icon:'\u{1F3E0}', color:'#fb7185'},
+  utilities:     {icon:'\u26A1',     color:'#fbbf24'},
+  shopping:      {icon:'\u{1F6CD}\uFE0F', color:'#f472b6'},
+  health:        {icon:'\u{1F49A}', color:'#2dd4bf'},
+  education:     {icon:'\u{1F4DA}', color:'#818cf8'},
+  subscriptions: {icon:'\u{1F504}', color:'#a78bfa'},
+};
+const FALLBACK_COLORS = ['#7c6ef0','#34d399','#f97316','#60a5fa','#fbbf24','#f472b6','#c084fc','#2dd4bf','#fb7185','#818cf8'];
+let _cIdx = 0;
+function getCatMeta(cat) {
+  if (CAT_META[cat]) return CAT_META[cat];
+  CAT_META[cat] = {icon:'\u{1F4B8}', color: FALLBACK_COLORS[_cIdx++ % FALLBACK_COLORS.length]};
+  return CAT_META[cat];
+}
+
+/* ── Fetch helper ─────────────────────────────────────────── */
+async function fetchJSON(path) {
+  const r = await fetch(API + path);
+  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
+  return r.json();
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   DATA LOADERS
+   ═══════════════════════════════════════════════════════════════ */
+
+async function loadTrends() {
+  try {
+    const d = await fetchJSON('/api/trends');
+    $('#headerTotal').textContent = fmt(d.this_month_total);
+    $('#headerLast').textContent  = fmt(d.last_month_total);
+
+    const badge = $('#headerTrend');
+    const pct = d.change_percent;
+    const arrow = pct > 0 ? '\u2191' : pct < 0 ? '\u2193' : '\u2192';
+    badge.textContent = `${arrow} ${Math.abs(pct)}%`;
+    badge.className = 'trend-badge ' + (pct > 0 ? 'up' : pct < 0 ? 'down' : 'flat');
+  } catch (err) { console.error('loadTrends:', err); }
+}
+
+async function loadForecast() {
+  try {
+    const d = await fetchJSON('/api/forecast');
+    $('#headerForecast').textContent = fmt(d.projected_total);
+    $('#headerForecastSub').textContent = `~${fmt(d.daily_average)}/day avg`;
+  } catch (err) { console.error('loadForecast:', err); }
+}
+
+async function loadHealthScore() {
+  try {
+    const d = await fetchJSON('/api/health-score');
+    const circle = $('#healthCircle');
+    const label  = $('#healthLabel');
+    if (d.score === null) {
+      circle.textContent = '--';
+      circle.className = 'health-score';
+      label.textContent = 'N/A';
+      return;
+    }
+    circle.textContent = d.score;
+    label.textContent  = d.label;
+    const cls = d.score >= 80 ? 'excellent' : d.score >= 60 ? 'good' : d.score >= 40 ? 'fair' : 'poor';
+    circle.className = 'health-score ' + cls;
+  } catch (err) { console.error('loadHealthScore:', err); }
+}
+
+async function loadExpenses() {
+  try {
+    const data = await fetchJSON('/api/expenses?limit=50');
+    const tbody = $('#expenseBody');
+    if (!data.expenses.length) {
+      tbody.innerHTML = '<tr><td colspan="4" class="empty">No expenses yet</td></tr>';
+      return;
+    }
+    tbody.innerHTML = data.expenses.map(e => {
+      const m = getCatMeta(e.category);
+      return `<tr>
+        <td class="date-cell">${formatDate(e.created_at)}</td>
+        <td><span class="cat-badge" style="background:${m.color}18;color:${m.color}">${m.icon} ${escHtml(e.category)}</span></td>
+        <td>${escHtml(e.description || '\u2014')}</td>
+        <td class="amount-cell">${fmt(e.amount)}</td>
+      </tr>`;
+    }).join('');
+  } catch (err) { console.error('loadExpenses:', err); }
+}
+
+async function loadSummary() {
+  try {
+    const data = await fetchJSON('/api/summary');
+    const wrap = $('#categoryBreakdown');
+    const cats = Object.entries(data.by_category);
+    if (!cats.length) { wrap.innerHTML = '<div class="empty">No data yet</div>'; return; }
+
+    const maxVal = Math.max(...cats.map(([,v]) => v.total));
+    wrap.innerHTML = cats.map(([name, v]) => {
+      const m = getCatMeta(name);
+      const pct = maxVal > 0 ? (v.total / maxVal * 100) : 0;
+      return `<div class="cat-row">
+        <span class="cat-icon">${m.icon}</span>
+        <span class="cat-label">${escHtml(name)}</span>
+        <div class="cat-bar-bg"><div class="cat-bar-fill" style="width:${pct}%;background:${m.color}"></div></div>
+        <span class="cat-amount">${fmt(v.total)}</span>
+        <span class="cat-count">${v.count}x</span>
+      </div>`;
+    }).join('');
+  } catch (err) { console.error('loadSummary:', err); }
+}
+
+async function loadBudgets() {
+  try {
+    const data = await fetchJSON('/api/budgets');
+    const wrap = $('#budgetBars');
+    const withLimit = data.budgets.filter(b => b.monthly_limit != null);
+    if (!withLimit.length) {
+      wrap.innerHTML = '<div class="empty">No budgets set yet.<br>Try: "Set grocery budget to $300"</div>';
+      return;
+    }
+    wrap.innerHTML = withLimit.map(b => {
+      const m = getCatMeta(b.category);
+      const pct = Math.min((b.spent / b.monthly_limit) * 100, 100);
+      const rawPct = (b.spent / b.monthly_limit) * 100;
+
+      let barColor, alertHtml = '';
+      if (rawPct >= 100) {
+        barColor = 'var(--red)';
+        alertHtml = '<span class="alert-badge over">OVER BUDGET</span>';
+      } else if (rawPct >= 85) {
+        barColor = 'var(--red)';
+        alertHtml = `<span class="alert-badge critical">\u26A0 ${rawPct.toFixed(0)}%</span>`;
+      } else if (rawPct >= 70) {
+        barColor = 'var(--yellow)';
+        alertHtml = `<span class="alert-badge warning">${rawPct.toFixed(0)}%</span>`;
+      } else {
+        barColor = 'var(--green)';
+      }
+
+      return `<div class="budget-item">
+        <div class="budget-head">
+          <span class="budget-cat">${m.icon} ${escHtml(b.category)} ${alertHtml}</span>
+          <span class="budget-nums"><b>${fmt(b.spent)}</b> / ${fmt(b.monthly_limit)}</span>
+        </div>
+        <div class="budget-bar"><div class="budget-fill" style="width:${pct}%;background:${barColor}"></div></div>
+      </div>`;
+    }).join('');
+  } catch (err) { console.error('loadBudgets:', err); }
+}
+
+async function loadSavings() {
+  try {
+    const data = await fetchJSON('/api/savings');
+    const wrap = $('#savingsGoals');
+    if (!data.goals.length) {
+      wrap.innerHTML = '<div class="empty">No savings goals yet.<br>Try: "Save $2000 for vacation, $200/month"</div>';
+      return;
+    }
+    wrap.innerHTML = data.goals.map(g => {
+      const pct = g.target_amount > 0 ? Math.min((g.current_amount / g.target_amount) * 100, 100) : 0;
+      const remaining = Math.max(g.target_amount - g.current_amount, 0);
+      let eta = '';
+      if (g.monthly_target > 0 && remaining > 0) {
+        const months = Math.ceil(remaining / g.monthly_target);
+        eta = `~${months} month${months !== 1 ? 's' : ''} to go`;
+      } else if (remaining <= 0) {
+        eta = 'Goal reached!';
+      }
+      const color = pct >= 100 ? 'var(--green)' : 'var(--accent-2)';
+      return `<div class="savings-item">
+        <div class="savings-head">
+          <span class="savings-name">\u{1F3AF} ${escHtml(g.name)}</span>
+          <span class="savings-pct" style="color:${color}">${pct.toFixed(0)}%</span>
+        </div>
+        <div class="savings-bar"><div class="savings-fill" style="width:${pct}%"></div></div>
+        <div class="savings-detail">
+          <span>${fmt(g.current_amount)} / ${fmt(g.target_amount)}</span>
+          <span>${eta}${g.monthly_target > 0 ? ' \u00B7 ' + fmt(g.monthly_target) + '/mo' : ''}</span>
+        </div>
+      </div>`;
+    }).join('');
+  } catch (err) { console.error('loadSavings:', err); }
+}
+
+async function loadRecommendations() {
+  try {
+    const data = await fetchJSON('/api/recommendations');
+    const wrap = $('#recommendations');
+    const recs = data.recommendations;
+    if (!recs.length) {
+      wrap.innerHTML = '<div class="empty">Recommendations appear as you add expenses and budgets.</div>';
+      return;
+    }
+    wrap.innerHTML = recs.map(r => `
+      <div class="rec-item">
+        <div class="rec-dot ${r.priority}"></div>
+        <div>
+          <div class="rec-msg">${escHtml(r.message)}</div>
+          <div class="rec-type">${escHtml(r.type.replace(/_/g,' '))}</div>
+        </div>
+      </div>`).join('');
+  } catch (err) { console.error('loadRecommendations:', err); }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MONTH-TO-MONTH COMPARISON CHART (Chart.js)
+   ═══════════════════════════════════════════════════════════════ */
+let compChart = null;
+
+async function loadComparison() {
+  try {
+    const d = await fetchJSON('/api/comparison');
+    const cats = d.categories;
+    if (!cats.length) return;
+
+    const labels   = cats.map(c => c.charAt(0).toUpperCase() + c.slice(1));
+    const lastData = cats.map(c => d.last_month[c] || 0);
+    const thisData = cats.map(c => d.this_month[c] || 0);
+
+    const ctx = $('#comparisonChart').getContext('2d');
+
+    if (compChart) compChart.destroy();
+
+    compChart = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: d.last_month_label,
+            data: lastData,
+            backgroundColor: 'rgba(167, 139, 250, 0.35)',
+            borderColor: '#a78bfa',
+            borderWidth: 1.5,
+            borderRadius: 6,
+            barPercentage: 0.4,
+            categoryPercentage: 0.7,
+          },
+          {
+            label: d.this_month_label,
+            data: thisData,
+            backgroundColor: 'rgba(124, 110, 240, 0.7)',
+            borderColor: '#7c6ef0',
+            borderWidth: 1.5,
+            borderRadius: 6,
+            barPercentage: 0.4,
+            categoryPercentage: 0.7,
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            labels: { color: cssVar('--chart-legend'), font: { size: 12, weight: 600 }, padding: 20 },
+          },
+          tooltip: {
+            backgroundColor: cssVar('--chart-tip-bg'),
+            titleColor: cssVar('--chart-tip-text'),
+            bodyColor: cssVar('--chart-tip-text'),
+            borderColor: cssVar('--border'),
+            borderWidth: 1,
+            padding: 12,
+            cornerRadius: 8,
+            callbacks: {
+              label: function(ctx) {
+                return `${ctx.dataset.label}: $${ctx.parsed.y.toFixed(2)}`;
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: cssVar('--chart-grid') },
+            ticks: { color: cssVar('--chart-legend'), font: { size: 11, weight: 600 } },
+          },
+          y: {
+            grid: { color: cssVar('--chart-grid') },
+            ticks: {
+              color: cssVar('--chart-legend'),
+              font: { size: 11 },
+              callback: function(val) { return '$' + val; }
+            },
+            beginAtZero: true,
+          }
+        }
+      }
+    });
+  } catch (err) { console.error('loadComparison:', err); }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   CSV EXPORT
+   ═══════════════════════════════════════════════════════════════ */
+$('#csvExportBtn').addEventListener('click', () => {
+  window.location.href = API + '/api/export/csv';
+});
+
+/* ═══════════════════════════════════════════════════════════════
+   PDF REPORT DOWNLOAD
+   ═══════════════════════════════════════════════════════════════ */
+$('#pdfDownloadBtn').addEventListener('click', () => {
+  const btn = $('#pdfDownloadBtn');
+  const origHTML = btn.innerHTML;
+  btn.innerHTML = '<span class="pdf-icon">⏳</span> Generating…';
+  btn.disabled = true;
+  btn.style.opacity = '.6';
+
+  fetch(API + '/api/report/pdf')
+    .then(resp => {
+      if (!resp.ok) throw new Error('PDF generation failed');
+      return resp.blob();
+    })
+    .then(blob => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'budget_report.pdf';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    })
+    .catch(err => {
+      console.error('PDF download error:', err);
+      alert('Failed to generate PDF report. Make sure the server is running.');
+    })
+    .finally(() => {
+      btn.innerHTML = origHTML;
+      btn.disabled = false;
+      btn.style.opacity = '1';
+    });
+});
+
+/* ═══════════════════════════════════════════════════════════════
+   RECEIPT SCANNER
+   ═══════════════════════════════════════════════════════════════ */
+(() => {
+  const drop    = $('#receiptDrop');
+  const fileIn  = $('#receiptFile');
+  const status  = $('#receiptStatus');
+  const result  = $('#receiptResult');
+
+  // Drag-and-drop visual feedback
+  drop.addEventListener('dragover',  e => { e.preventDefault(); drop.classList.add('dragging'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('dragging'));
+  drop.addEventListener('drop', e => {
+    e.preventDefault();
+    drop.classList.remove('dragging');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) processReceipt(file);
+  });
+
+  // File input change
+  fileIn.addEventListener('change', () => {
+    if (fileIn.files[0]) processReceipt(fileIn.files[0]);
+  });
+
+  async function processReceipt(file) {
+    // Show scanning state
+    status.className = 'receipt-status scanning';
+    status.innerHTML = '<div class="scan-spinner"></div> Scanning receipt with AI…';
+    result.className = 'receipt-result';
+    result.innerHTML = '';
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const resp = await fetch(API + '/api/scan-receipt', {
+        method: 'POST',
+        body: formData,
+      });
+
+      if (!resp.ok) {
+        const err = await resp.json().catch(() => ({ detail: 'Unknown error' }));
+        throw new Error(err.detail || `Server error ${resp.status}`);
+      }
+
+      const data = await resp.json();
+      const r = data.receipt;
+
+      // Show success
+      status.className = 'receipt-status success';
+      status.textContent = data.message;
+
+      // Show details
+      let details = `<strong>Store:</strong> ${r.store_name}`;
+      details += ` &nbsp;•&nbsp; <strong>Amount:</strong> $${r.total_amount.toFixed(2)}`;
+      details += ` &nbsp;•&nbsp; <strong>Category:</strong> ${r.category}`;
+      if (r.date) details += ` &nbsp;•&nbsp; <strong>Date:</strong> ${r.date}`;
+      if (r.items_summary) details += `<br><strong>Items:</strong> ${r.items_summary}`;
+      details += `<br><strong>Confidence:</strong> ${r.confidence}`;
+
+      // Show budget warning if present
+      const logged = data.expense_logged;
+      if (logged && logged.budget_warning) {
+        details += `<br><br>${logged.budget_warning}`;
+      }
+
+      result.className = 'receipt-result visible';
+      result.innerHTML = details;
+
+      // Refresh dashboard
+      refreshAll();
+
+    } catch (err) {
+      status.className = 'receipt-status error';
+      status.textContent = 'Scan failed: ' + err.message;
+      console.error('Receipt scan error:', err);
+    }
+
+    // Reset file input so same file can be re-uploaded
+    fileIn.value = '';
+  }
+})();
+
+/* ═══════════════════════════════════════════════════════════════
+   REFRESH ALL
+   ═══════════════════════════════════════════════════════════════ */
+function refreshAll() {
+  loadTrends();
+  loadForecast();
+  loadHealthScore();
+  loadExpenses();
+  loadSummary();
+  loadBudgets();
+  loadSavings();
+  loadRecommendations();
+  loadComparison();
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   ADD EXPENSE FORM
+   ═══════════════════════════════════════════════════════════════ */
+$('#expCategory').addEventListener('change', () => {
+  $('#customCatWrap').style.display = $('#expCategory').value === '__custom' ? '' : 'none';
+});
+
+$('#expSubmit').addEventListener('click', async () => {
+  const amount = parseFloat($('#expAmount').value);
+  let category = $('#expCategory').value;
+  if (category === '__custom') category = $('#expCustomCat').value.trim();
+  const description = $('#expDesc').value.trim();
+
+  if (!amount || amount <= 0) { alert('Enter a valid amount'); return; }
+  if (!category) { alert('Enter a category'); return; }
+
+  const btn = $('#expSubmit');
+  btn.disabled = true; btn.textContent = 'Adding...';
+  try {
+    const msg = `I spent $${amount.toFixed(2)} on ${category}` + (description ? ` for ${description}` : '');
+    const r = await fetch(API + '/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message: msg}),
+    });
+    if (!r.ok) throw new Error('Server error');
+    $('#expAmount').value = '';
+    $('#expDesc').value = '';
+    $('#expCategory').value = 'groceries';
+    $('#customCatWrap').style.display = 'none';
+    refreshAll();
+  } catch (err) { alert('Failed to add expense: ' + err.message); }
+  finally { btn.disabled = false; btn.textContent = 'Add Expense'; }
+});
+
+/* ═══════════════════════════════════════════════════════════════
+   CHAT
+   ═══════════════════════════════════════════════════════════════ */
+function addChatMsg(text, role) {
+  const div = document.createElement('div');
+  div.className = 'chat-msg ' + role;
+  if (role === 'agent' && typeof marked !== 'undefined') {
+    div.innerHTML = marked.parse(text);
+  } else {
+    div.textContent = text;
+  }
+  const box = $('#chatMessages');
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+async function sendChat() {
+  const input = $('#chatInput');
+  const msg = input.value.trim();
+  if (!msg) return;
+
+  addChatMsg(msg, 'user');
+  input.value = '';
+  const btn = $('#chatSend');
+  btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>';
+
+  try {
+    const r = await fetch(API + '/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message: msg}),
+    });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.detail || 'Server error');
+    addChatMsg(data.reply, 'agent');
+    refreshAll();
+  } catch (err) {
+    addChatMsg('Error: ' + err.message, 'agent');
+  } finally { btn.disabled = false; btn.textContent = 'Send'; }
+}
+
+$('#chatSend').addEventListener('click', sendChat);
+$('#chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChat(); });
+
+/* ═══════════════════════════════════════════════════════════════
+   VOICE INPUT (Web Speech API)
+   ═══════════════════════════════════════════════════════════════ */
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let recognition = null;
+let isListening = false;
+
+function initVoice() {
+  if (!SpeechRecognition) {
+    $('#voiceBtn').title = 'Voice not supported in this browser';
+    $('#voiceBtn').style.opacity = '0.3';
+    $('#voiceBtn').style.cursor = 'not-allowed';
+    return;
+  }
+
+  recognition = new SpeechRecognition();
+  recognition.lang = 'en-US';
+  recognition.interimResults = true;
+  recognition.continuous = false;
+  recognition.maxAlternatives = 1;
+
+  recognition.onstart = () => {
+    isListening = true;
+    $('#voiceBtn').classList.add('listening');
+    $('#voiceStatus').classList.add('active');
+    $('#voiceLabel').textContent = 'Listening...';
+    $('#chatInput').placeholder = 'Listening... speak now';
+  };
+
+  recognition.onresult = (event) => {
+    let final = '';
+    let interim = '';
+    for (let i = 0; i < event.results.length; i++) {
+      const transcript = event.results[i][0].transcript;
+      if (event.results[i].isFinal) {
+        final += transcript;
+      } else {
+        interim += transcript;
+      }
+    }
+
+    // Show interim text in the input as the user speaks
+    const input = $('#chatInput');
+    if (final) {
+      input.value = final;
+      $('#voiceLabel').textContent = 'Got it! Sending...';
+    } else {
+      input.value = interim;
+      $('#voiceLabel').textContent = 'Listening... ' + (interim.length > 0 ? '"' + interim.slice(0, 40) + '..."' : '');
+    }
+  };
+
+  recognition.onend = () => {
+    isListening = false;
+    $('#voiceBtn').classList.remove('listening');
+    $('#chatInput').placeholder = 'Ask me anything about your budget...';
+
+    // Auto-send if we captured text
+    const msg = $('#chatInput').value.trim();
+    if (msg) {
+      $('#voiceStatus').classList.remove('active');
+      sendChat();
+    } else {
+      $('#voiceLabel').textContent = 'No speech detected. Try again.';
+      setTimeout(() => $('#voiceStatus').classList.remove('active'), 2000);
+    }
+  };
+
+  recognition.onerror = (event) => {
+    isListening = false;
+    $('#voiceBtn').classList.remove('listening');
+    $('#chatInput').placeholder = 'Ask me anything about your budget...';
+
+    if (event.error === 'no-speech') {
+      $('#voiceLabel').textContent = 'No speech detected. Try again.';
+    } else if (event.error === 'not-allowed') {
+      $('#voiceLabel').textContent = 'Microphone access denied. Check browser permissions.';
+    } else {
+      $('#voiceLabel').textContent = 'Error: ' + event.error;
+    }
+    setTimeout(() => $('#voiceStatus').classList.remove('active'), 3000);
+  };
+}
+
+$('#voiceBtn').addEventListener('click', () => {
+  if (!recognition) return;
+  if (isListening) {
+    recognition.stop();
+  } else {
+    $('#chatInput').value = '';
+    recognition.start();
+  }
+});
+
+initVoice();
+
+/* ═══════════════════════════════════════════════════════════════
+   DARK / LIGHT THEME TOGGLE
+   ═══════════════════════════════════════════════════════════════ */
+function applyTheme(mode) {
+  const html = document.documentElement;
+  const btn  = $('#themeToggle');
+  if (mode === 'light') {
+    html.classList.add('light');
+    btn.innerHTML = '&#9728;&#65039;';   // ☀️
+    btn.title = 'Switch to dark mode';
+  } else {
+    html.classList.remove('light');
+    btn.innerHTML = '&#127769;';  // 🌙
+    btn.title = 'Switch to light mode';
+  }
+  localStorage.setItem('budget-theme', mode);
+  // Re-render chart so its colors update
+  loadComparison();
+}
+
+$('#themeToggle').addEventListener('click', () => {
+  const isLight = document.documentElement.classList.contains('light');
+  applyTheme(isLight ? 'dark' : 'light');
+});
+
+// Restore saved preference (default: dark)
+applyTheme(localStorage.getItem('budget-theme') || 'dark');
+
+/* ═══════════════════════════════════════════════════════════════
+   INIT
+   ═══════════════════════════════════════════════════════════════ */
+refreshAll();
+</script>
+</body>
+</html>
